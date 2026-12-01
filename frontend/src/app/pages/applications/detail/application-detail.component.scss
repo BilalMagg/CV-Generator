@@ -338,3 +338,25 @@ img.co-init { object-fit: contain; background: var(--bg-2); padding: 5px; }
 .doc-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-sub { font-size: 11px; color: var(--text-3); }
 .doc-add { flex: none; color: oklch(0.55 0.16 250); font-size: 15px; font-weight: 600; }
+
+
+.tpl-vars-box {
+  border: 1px solid var(--border-1, oklch(0.9 0.01 250));
+  background: var(--bg-2, oklch(0.97 0.005 250));
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.tpl-vars-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 8px;
+}
+.tpl-vars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  .form-group { margin-bottom: 0; }
+  @media (max-width: 560px) { grid-template-columns: 1fr; }
+}

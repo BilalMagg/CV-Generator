@@ -303,7 +303,7 @@
         @if (channelFields().recipientName || channelFields().recipientContact) {
         <div class="attempt-grid">
           @if (channelFields().recipientName) {
-            <div class="form-group"><label>Recipient name</label><input class="form-input" [(ngModel)]="attemptForm().recipientName" name="recipientName" placeholder="e.g. Jane Doe"></div>
+            <div class="form-group"><label>Recipient name</label><input class="form-input" [ngModel]="attemptForm().recipientName" (ngModelChange)="onAttemptRecipientNameChange($event)" name="recipientName" placeholder="e.g. Jane Doe"></div>
           }
           @if (channelFields().recipientContact) {
             <div class="form-group"><label>{{ channelFields().recipientContactLabel }}</label><input class="form-input" [(ngModel)]="attemptForm().recipientContact" name="recipientContact" [placeholder]="channelFields().recipientContactPlaceholder"></div>
@@ -371,6 +371,42 @@
           }
         </div>
 
+        @if (channelFields().subject || channelFields().message) {
+          <div class="form-group">
+            <label>Email template <span class="field-hint">(optional — prefill subject &amp; body)</span></label>
+            <select class="form-select" [ngModel]="attemptTemplateId()" (ngModelChange)="onAttemptTemplateChange($event)" name="attemptTemplateId">
+              <option value="">None — write manually</option>
+              @for (t of emailTemplates(); track t.id) {
+                <option [value]="t.id">{{ t.name }}</option>
+              }
+            </select>
+          </div>
+          @if (attemptTemplate(); as tpl) {
+            @if (attemptTemplateUsesGreeting() || attemptTemplateVarFields().length > 0) {
+              <div class="tpl-vars-box">
+                <div class="tpl-vars-title">Template fields — {{ tpl.name }}</div>
+                <div class="tpl-vars-grid">
+                  @if (attemptTemplateUsesGreeting()) {
+                    <div class="form-group">
+                      <label>Greeting gender</label>
+                      <select class="form-select" [ngModel]="attemptTemplateGender()" (ngModelChange)="onAttemptTemplateGenderChange($event)" name="attemptTemplateGender">
+                        <option value="">Neutral ({{ attemptForm().recipientName || 'Name' }})</option>
+                        <option value="male">Male (cher …)</option>
+                        <option value="female">Female (chère …)</option>
+                      </select>
+                    </div>
+                  }
+                  @for (f of attemptTemplateVarFields(); track f.token) {
+                    <div class="form-group">
+                      <label>{{ f.label }}</label>
+                      <input class="form-input" [ngModel]="attemptTemplateVars()[f.token]" (ngModelChange)="onAttemptTemplateVarChange(f.token, $event)" [name]="'tplVar_' + f.token">
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+        }
         @if (channelFields().subject) {
           <div class="form-group"><label>Subject</label><input class="form-input" [(ngModel)]="attemptForm().subject" name="subject" placeholder="Application – {{ application()?.positionTitle || 'Position title' }}"></div>
         }

@@ -27,7 +27,16 @@ import {
   ATTEMPT_STATUS_LABELS,
 } from '@app/models/application.model';
 import { ContactDto, EmailMessageDto, ScheduleAttachmentRef } from '@app/models/mailbox.model';
+import { ScheduleTemplateDto } from '@app/models/apply.model';
 import { MailboxService } from '@app/services/mailbox.service';
+import { AuthService } from '@app/services/auth.service';
+import {
+  extractTemplateVars,
+  recipientGreeting,
+  resolveTemplateVars,
+  templateVarLabel,
+  TemplateVarValues,
+} from '@app/shared/template-vars';
 import { CoverLetterDto, CoverLetterVersionDto, CvDocumentDto, CvVersionDto } from '@app/models/document.model';
 import { CV_PICKER_FALLBACK_HINT } from '@app/shared/cv-options';
 import { DocumentsService } from '@app/services/documents.service';
@@ -36,6 +45,8 @@ import { CompanyFieldComponent } from '@app/shared/components/company-field/comp
 import { ConfirmService } from '@app/services/confirm.service';
 import { UI_SELECT_COMPONENTS } from '@app/shared/components/ui/select/select.component';
 import { DomainSelectComponent } from '@app/shared/components/domain-select';
+
+const AUTO_TEMPLATE_TOKENS = new Set(['recipient_name', 'recipient_greeting', 'company_name', 'my_name', 'my_email']);
 
 type AttemptForm = {
   channel: AttemptChannel;
@@ -57,6 +68,7 @@ type AttemptForm = {
 })
 export class ApplicationDetailComponent implements OnInit {
   private appService = inject(ApplicationService);
+  private authSvc = inject(AuthService);
   private confirm = inject(ConfirmService);
   private contactApi = inject(ContactService);
   private documents = inject(DocumentsService);
@@ -107,6 +119,27 @@ export class ApplicationDetailComponent implements OnInit {
   attemptAttachments = signal<ScheduleAttachmentRef[]>([]);
   attemptAttUploading = signal(false);
   attemptAttError = signal<string | null>(null);
+
+  // Email template picker (attempt modal)
+  emailTemplates = signal<ScheduleTemplateDto[]>([]);
+  private templatesLoaded = false;
+  attemptTemplateId = signal('');
+  attemptTemplateVars = signal<Record<string, string>>({});
+  attemptTemplateGender = signal('');
+  attemptTemplate = computed(
+    () => this.emailTemplates().find(t => t.id === this.attemptTemplateId()) ?? null,
+  );
+  attemptTemplateVarFields = computed(() => {
+    const t = this.attemptTemplate();
+    if (!t) return [];
+    return extractTemplateVars(t.subjectTemplate, t.bodyTemplate)
+      .filter(tok => !AUTO_TEMPLATE_TOKENS.has(tok))
+      .map(token => ({ token, label: templateVarLabel(token) }));
+  });
+  attemptTemplateUsesGreeting = computed(() => {
+    const t = this.attemptTemplate();
+    return !!t && extractTemplateVars(t.subjectTemplate, t.bodyTemplate).includes('recipient_greeting');
+  });
 
   // Cover letter picker (attempt modal)
   coverLetters = signal<CoverLetterDto[]>([]);
@@ -292,12 +325,17 @@ export class ApplicationDetailComponent implements OnInit {
 
   openAttemptModal() {
     const app = this.application();
+    const list = this.sortedAttempts();
+    const prev = list.find(a => a.status === 'SENT' && (!!a.subject || !!a.body))
+      ?? list.find(a => !!a.subject || !!a.body);
+
     this.reapplySource.set(null);
+    this.resetAttemptTemplate();
     this.attemptForm.set({
       channel: 'EMAIL_GMAIL',
       initiatedBy: 'USER',
-      subject: app ? `Application – ${app.positionTitle}` : '',
-      body: '',
+      subject: prev?.subject?.trim() ? prev.subject : (app ? `Application – ${app.positionTitle}` : ''),
+      body: prev?.body ?? '',
       recipientName: '',
       recipientContact: '',
       coverLetterVersionId: null,
@@ -314,6 +352,7 @@ export class ApplicationDetailComponent implements OnInit {
         .catch(() => { });
     }
     this.loadCoverLetters();
+    void this.ensureTemplatesLoaded();
   }
 
   /**
@@ -329,6 +368,7 @@ export class ApplicationDetailComponent implements OnInit {
     if (!picked || !app) { this.openAttemptModal(); return; }
 
     this.reapplySource.set(picked);
+    this.resetAttemptTemplate();
     this.attemptForm.set({
       channel: picked.channel,
       initiatedBy: 'USER',
@@ -358,11 +398,13 @@ export class ApplicationDetailComponent implements OnInit {
       })
       .catch(() => { });
     this.loadCoverLetters();
+    void this.ensureTemplatesLoaded();
   }
 
   closeAttemptModal() {
     this.showAttemptModal.set(false);
     this.reapplySource.set(null);
+    this.resetAttemptTemplate();
     this.attemptAttachments.set([]);
     this.attemptAttError.set(null);
     this.resetPicker();
@@ -380,6 +422,92 @@ export class ApplicationDetailComponent implements OnInit {
     } catch {
       this.coverLetters.set([]);
     }
+  }
+
+  private async ensureTemplatesLoaded(): Promise<void> {
+    if (this.templatesLoaded) return;
+    this.templatesLoaded = true;
+    try {
+      const res = await this.mailbox.getScheduleTemplates();
+      if (res.success && res.data) this.emailTemplates.set(res.data);
+    } catch {
+      this.templatesLoaded = false;
+    }
+  }
+
+  private resetAttemptTemplate(): void {
+    this.attemptTemplateId.set('');
+    this.attemptTemplateVars.set({});
+    this.attemptTemplateGender.set('');
+  }
+
+  onAttemptTemplateChange(id: string): void {
+    this.attemptTemplateId.set(id || '');
+    this.attemptTemplateVars.set({});
+    this.attemptTemplateGender.set('');
+    if (id) this.reResolveAttemptTemplate(true);
+  }
+
+  onAttemptTemplateVarChange(token: string, value: string): void {
+    this.attemptTemplateVars.update(v => ({ ...v, [token]: value }));
+    this.reResolveAttemptTemplate(false);
+  }
+
+  onAttemptTemplateGenderChange(gender: string): void {
+    this.attemptTemplateGender.set(gender);
+    this.reResolveAttemptTemplate(false);
+  }
+
+  onAttemptRecipientNameChange(name: string): void {
+    this.attemptForm.update(f => ({ ...f, recipientName: name ?? '' }));
+    if (this.attemptTemplate()) this.reResolveAttemptTemplate(false);
+  }
+
+  private resolveAttemptTemplateValues(): TemplateVarValues {
+    const t = this.attemptTemplate();
+    const d = (t?.variableDefaults ?? {}) as Record<string, string | undefined>;
+    const vars = this.attemptTemplateVars();
+    const user = this.authSvc.currentUser();
+    const myName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim();
+    const recipientName = this.attemptForm().recipientName.trim();
+    const app = this.application();
+    const values: TemplateVarValues = {
+      company_name: app?.companyName ?? '',
+      company_description: '',
+      recipient_name: recipientName,
+      recipient_greeting: recipientGreeting(recipientName, this.attemptTemplateGender() || undefined),
+      school: '',
+      degree: '',
+      research: '',
+      offer_phrase: app?.positionTitle ? `votre offre de ${app.positionTitle}` : '',
+      my_name: myName,
+      my_email: user?.email ?? '',
+      my_phone: '',
+    };
+    for (const f of this.attemptTemplateVarFields()) {
+      values[f.token] = vars[f.token] ?? d[f.token] ?? '';
+    }
+    return values;
+  }
+
+  private reResolveAttemptTemplate(adoptCv: boolean): void {
+    const t = this.attemptTemplate();
+    if (!t) return;
+    const d = (t.variableDefaults ?? {}) as Record<string, string | undefined>;
+    const next: Record<string, string> = { ...this.attemptTemplateVars() };
+    for (const f of this.attemptTemplateVarFields()) {
+      if (!(f.token in next)) {
+        next[f.token] = d[f.token] ?? '';
+      }
+    }
+    this.attemptTemplateVars.set(next);
+    const values = this.resolveAttemptTemplateValues();
+    this.attemptForm.update(f => ({
+      ...f,
+      subject: resolveTemplateVars(t.subjectTemplate, values),
+      body: resolveTemplateVars(t.bodyTemplate, values),
+      cvVersionId: (adoptCv && t.cvVersionId) ? t.cvVersionId : f.cvVersionId,
+    }));
   }
 
   private resetPicker() {
@@ -406,6 +534,7 @@ export class ApplicationDetailComponent implements OnInit {
     this.contactSearch.set('');
     this.searchResults.set([]);
     this.showInlineCreate.set(false);
+    if (this.attemptTemplate()) this.reResolveAttemptTemplate(false);
   }
 
   clearContact() {
