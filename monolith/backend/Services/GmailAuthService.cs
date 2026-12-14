@@ -200,23 +200,22 @@ public class GmailAuthService : IGmailAuthService
 
         var needsReauth = connection.NeedsReauth;
 
-        if (!needsReauth)
+        try
         {
-            try
-            {
-                // Opportunistically refresh an expiring token so the UI can report
-                // the real connection health (a dead refresh token flips NeedsReauth).
-                await _tokenRefresher.EnsureFreshAsync(connection);
-            }
-            catch (GmailReauthRequiredException)
-            {
-                needsReauth = true;
-            }
-            catch (Exception ex)
-            {
-                // Transient (network/5xx) — the current token may still work for sends.
-                _logger.LogWarning(ex, "Gmail status check refresh failed transiently for user {UserId}", userId);
-            }
+            // Opportunistically refresh an expiring token so the UI can report
+            // the real connection health (a dead refresh token flips NeedsReauth,
+            // while a working refresh also self-heals a stale NeedsReauth flag).
+            await _tokenRefresher.EnsureFreshAsync(connection);
+            needsReauth = connection.NeedsReauth;
+        }
+        catch (GmailReauthRequiredException)
+        {
+            needsReauth = true;
+        }
+        catch (Exception ex)
+        {
+            // Transient (network/5xx) — the current token may still work for sends.
+            _logger.LogWarning(ex, "Gmail status check refresh failed transiently for user {UserId}", userId);
         }
 
         return new GmailConnectionStatus

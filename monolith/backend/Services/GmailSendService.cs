@@ -144,6 +144,14 @@ public class GmailSendService : IGmailSendService
             throw new InvalidOperationException($"Gmail send failed: {ex.Message}", ex);
         }
 
+        if (connection.NeedsReauth)
+        {
+            connection.NeedsReauth = false;
+            connection.LastTokenErrorAt = null;
+            connection.LastTokenError = null;
+            await _db.SaveChangesAsync();
+        }
+
         _logger.LogInformation(
             "Gmail sent via {From} to {To} | Subject: {Subject} | Attached: {HasPdf} | MessageId: {MessageId}",
             connection.GmailAddress, to, subject, !string.IsNullOrWhiteSpace(cvPdfUrl), sent.Id);

@@ -110,19 +110,19 @@ public class GmailTokenRefresher : IGmailTokenRefresher
         }
         catch (TokenResponseException ex)
         {
-            // Any other rejection (invalid_request, invalid_token, malformed payload, ...)
-            // means Google will keep refusing this token — treat it as re-auth required so
-            // the send/apply paths get a handled reconnect message instead of a raw 500.
+            // Non-permanent rejection (e.g. temporarily_unavailable, server_error, rate limit):
+            // do NOT permanently flip NeedsReauth in the DB so a transient Google hiccup
+            // doesn't lock out the Mailbox page until manual reconnect.
             _logger.LogWarning(ex,
-                "Gmail token refresh rejected ({Error}) for user {UserId} — re-auth required",
+                "Gmail token refresh transiently rejected ({Error}) for user {UserId}",
                 ex.Error?.Error, connection.UserId);
-            await MarkReauthAsync(connection, ex.Error?.Error ?? "token_rejected", ct);
-            throw new GmailReauthRequiredException();
+            throw new InvalidOperationException(
+                $"Gmail token refresh temporarily failed ({ex.Error?.Error ?? "token_rejected"}). Please retry.", ex);
         }
     }
 
     private static bool IsPermanentError(string? error) =>
-        error is "invalid_grant" or "invalid_client" or "disabled_user" or "invalid_scope";
+        error is "invalid_grant" or "invalid_client" or "disabled_user" or "invalid_scope" or "unauthorized_client";
 
     private async Task MarkReauthAsync(GmailConnection connection, string error, CancellationToken ct)
     {
