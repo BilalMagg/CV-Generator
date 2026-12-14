@@ -231,6 +231,10 @@ namespace CV_Generator.Migrations
                     b.Property<Guid?>("CvVersionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Domain")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Fingerprint")
                         .IsRequired()
                         .HasMaxLength(280)
@@ -245,6 +249,9 @@ namespace CV_Generator.Migrations
                     b.Property<string>("InternshipType")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<int>("InterviewCount")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("JobOfferId")
                         .HasColumnType("uuid");
@@ -280,10 +287,6 @@ namespace CV_Generator.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<string>("Domain")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AppliedAt");
@@ -299,34 +302,6 @@ namespace CV_Generator.Migrations
                         .HasFilter("\"JobOfferId\" IS NOT NULL");
 
                     b.ToTable("applications");
-                });
-
-            modelBuilder.Entity("CV_Generator.Models.ApplicationDomain", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId", "Name")
-                        .IsUnique();
-
-                    b.ToTable("application_domains");
                 });
 
             modelBuilder.Entity("CV_Generator.Models.ApplicationAttempt", b =>
@@ -436,6 +411,34 @@ namespace CV_Generator.Migrations
                         .IsUnique();
 
                     b.ToTable("application_configurations");
+                });
+
+            modelBuilder.Entity("CV_Generator.Models.ApplicationDomain", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("application_domains");
                 });
 
             modelBuilder.Entity("CV_Generator.Models.ApplicationStatusHistory", b =>

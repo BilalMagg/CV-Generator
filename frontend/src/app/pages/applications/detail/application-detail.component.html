@@ -35,6 +35,9 @@
           <button class="det-btn" (click)="openReapplyModal()" title="Pre-fill a new attempt from the last one"><i class="ti ti-repeat"></i> Reapply</button>
         }
         <button class="det-btn" (click)="openEditModal()"><i class="ti ti-edit"></i> Edit</button>
+        @if (app.status === 'INTERVIEW') {
+          <button class="det-btn" (click)="openStatusModal('INTERVIEW')" title="Log another interview round"><i class="ti ti-messages"></i> + Log interview</button>
+        }
         <button class="det-btn" (click)="openStatusModal()" *ngIf="availableStatuses().length > 0"><i class="ti ti-refresh"></i> Update status</button>
         <button class="det-btn" (click)="onDelete()"><i class="ti ti-trash"></i></button>
       </div>
@@ -54,6 +57,7 @@
               </div>
             </div>
             <div class="info-cell"><div class="info-lbl">Attempts</div><div class="info-val">{{ attempts().length }}</div></div>
+            <div class="info-cell"><div class="info-lbl">Interviews</div><div class="info-val">{{ app.interviewCount ?? 0 }}</div></div>
           </div>
   </div>
 
@@ -240,12 +244,32 @@
         <button class="modal-close" (click)="closeStatusModal()">&times;</button>
       </div>
       <div class="modal-body">
-        <select class="form-select" [(ngModel)]="newStatus">
-          @for (s of availableStatuses(); track s) {
-            <option [value]="s">{{ getStatusLabel(s) }}</option>
-          }
-        </select>
-        <textarea class="form-textarea" style="margin-top:10px" [(ngModel)]="statusComment" placeholder="Comment (optional)" rows="3"></textarea>
+        <div class="form-group">
+          <label>Status</label>
+          <select class="form-select" [(ngModel)]="newStatus" name="newStatus">
+            @for (s of availableStatuses(); track s) {
+              <option [value]="s">{{ getStatusLabel(s) }}</option>
+            }
+          </select>
+        </div>
+        @if (newStatus() === 'INTERVIEW') {
+          <div class="form-group">
+            <label>Interview round <span class="field-hint">(quick-fill or type below)</span></label>
+            <div class="fu-presets" style="margin-bottom: 4px;">
+              @for (preset of interviewRoundPresets; track preset) {
+                <button type="button" class="fu-chip" (click)="statusComment.set(preset)">{{ preset }}</button>
+              }
+            </div>
+          </div>
+        }
+        <div class="form-group">
+          <label>Date <span class="field-hint">(defaults to today; backdate past rounds here)</span></label>
+          <input type="date" class="form-input" [(ngModel)]="statusDate" name="statusDate">
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Comment <span class="field-hint">(optional)</span></label>
+          <textarea class="form-textarea" [(ngModel)]="statusComment" name="statusComment" placeholder="e.g. Technical interview with lead engineer" rows="3"></textarea>
+        </div>
       </div>
       <div class="modal-footer">
         <button class="det-btn" (click)="closeStatusModal()">Cancel</button>

@@ -114,6 +114,11 @@
                 }
                 <div class="kb-card-footer">
                   <span class="kb-date">{{ formatDate(item.appliedAt) }}</span>
+                  @if ((item.interviewCount ?? 0) > 0) {
+                    <span class="kb-interview-badge" [title]="item.interviewCount + ' interview round(s) logged'">
+                      <i class="ti ti-messages"></i> {{ item.interviewCount }}
+                    </span>
+                  }
                   @if (item.offerSource) {
                     <span class="kb-source" [title]="'Found via ' + item.offerSource">{{ item.offerSource }}</span>
                   }

@@ -17,7 +17,8 @@ public record AnalyticsSummaryDto(
     CompanyDistributionDto CompanyDistribution,
     CareerInventoryDto CareerInventory,
     ToolingUsageDto ToolingUsage,
-    List<ResponseTimeBucketDto> ResponseTimeHistogram
+    List<ResponseTimeBucketDto> ResponseTimeHistogram,
+    int TotalInterviews = 0
 );
 
 public record FunnelStageDto(string Stage, int Count);

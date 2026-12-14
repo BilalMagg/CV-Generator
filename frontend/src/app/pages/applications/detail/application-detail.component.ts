@@ -88,6 +88,14 @@ export class ApplicationDetailComponent implements OnInit {
 
   newStatus = signal<ApplicationStatus>('APPLIED');
   statusComment = signal('');
+  statusDate = signal('');
+  readonly interviewRoundPresets = [
+    'HR interview',
+    'Technical interview',
+    'Logical / IQ test',
+    'Manager interview',
+    'Case study',
+  ];
   editCompanyName = signal('');
   editPositionTitle = signal('');
   editOfferSource = signal('');
@@ -314,9 +322,13 @@ export class ApplicationDetailComponent implements OnInit {
     this.editPriority.set(app.priority || 'MEDIUM');
   }
 
-  openStatusModal() {
-    this.newStatus.set(this.availableStatuses()[0] || 'APPLIED');
+  openStatusModal(presetStatus?: ApplicationStatus) {
+    this.newStatus.set(presetStatus ?? this.availableStatuses()[0] ?? 'APPLIED');
     this.statusComment.set('');
+    const d = new Date();
+    this.statusDate.set(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    );
     this.showStatusModal.set(true);
   }
   closeStatusModal() { this.showStatusModal.set(false); }
@@ -722,7 +734,12 @@ export class ApplicationDetailComponent implements OnInit {
     if (!app) return;
     this.saving.set(true);
     try {
-      const res = await this.appService.updateStatus(app.id, { status: this.newStatus(), comment: this.statusComment() || undefined });
+      const dateStr = this.statusDate().trim();
+      const res = await this.appService.updateStatus(app.id, {
+        status: this.newStatus(),
+        comment: this.statusComment() || undefined,
+        changedAt: dateStr ? new Date(dateStr + 'T12:00:00').toISOString() : undefined,
+      });
       if (res.success && res.data) this.application.set(res.data);
       this.closeStatusModal();
     } catch { } finally { this.saving.set(false); }

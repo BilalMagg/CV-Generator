@@ -122,6 +122,7 @@ public class ApplicationService : IApplicationService
             Domain = string.IsNullOrEmpty(domain) ? null : domain,
             Priority = priority,
             Status = initialStatus,
+            InterviewCount = initialStatus == ApplicationStatus.INTERVIEW ? 1 : 0,
             AppliedAt = initialStatus == ApplicationStatus.SAVED ? null : (dto.AppliedAt ?? DateTime.UtcNow),
             UpdatedAt = DateTime.UtcNow,
             Notes = dto.Notes,
@@ -149,11 +150,19 @@ public class ApplicationService : IApplicationService
             throw new ArgumentException($"Invalid status value '{dto.Status}'");
 
         var oldStatus = app.Status;
+        var changedAt = dto.ChangedAt.HasValue
+            ? DateTime.SpecifyKind(dto.ChangedAt.Value.ToUniversalTime(), DateTimeKind.Utc)
+            : DateTime.UtcNow;
 
         if (newStatus == ApplicationStatus.SAVED)
             app.AppliedAt = null;
         else if (newStatus == ApplicationStatus.APPLIED && oldStatus == ApplicationStatus.SAVED)
-            app.AppliedAt = DateTime.UtcNow;
+            app.AppliedAt = changedAt;
+
+        if (dto.InterviewCount.HasValue)
+            app.InterviewCount = Math.Max(0, dto.InterviewCount.Value);
+        else if (newStatus == ApplicationStatus.INTERVIEW)
+            app.InterviewCount += 1;
 
         app.Status = newStatus;
         app.UpdatedAt = DateTime.UtcNow;
@@ -164,7 +173,7 @@ public class ApplicationService : IApplicationService
 
         await _db.SaveChangesAsync();
 
-        await RecordHistoryAsync(id, oldStatus, newStatus, userId.ToString(), dto.Comment);
+        await RecordHistoryAsync(id, oldStatus, newStatus, userId.ToString(), dto.Comment, changedAt);
 
         _logger.LogInformation("Application {Id} status updated from {Old} to {New}", id, oldStatus, newStatus);
 
@@ -189,6 +198,8 @@ public class ApplicationService : IApplicationService
         var oldStatus = app.Status;
         if (newStatus.HasValue && newStatus.Value != oldStatus)
         {
+            if (newStatus.Value == ApplicationStatus.INTERVIEW)
+                app.InterviewCount += 1;
             app.Status = newStatus.Value;
             app.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
@@ -402,8 +413,9 @@ public class ApplicationService : IApplicationService
         var careerInventory = await GetCareerInventoryAsync(userId);
         var toolingUsage = await GetToolingUsageAsync(userId);
         var responseHistogram = await GetResponseTimeHistogramAsync(userId);
+        var totalInterviews = await apps.SumAsync(a => a.InterviewCount);
 
-        return new AnalyticsSummaryDto(stats, avg, distinctCompanies, monthly, daily, priorityCounts, originCounts, channelCounts, funnel, topCompanies, email, contactCoverage, companyDistribution, careerInventory, toolingUsage, responseHistogram);
+        return new AnalyticsSummaryDto(stats, avg, distinctCompanies, monthly, daily, priorityCounts, originCounts, channelCounts, funnel, topCompanies, email, contactCoverage, companyDistribution, careerInventory, toolingUsage, responseHistogram, totalInterviews);
     }
 
     private async Task<EmailStatsDto> GetEmailStatsAsync(Guid userId)
@@ -1144,14 +1156,14 @@ public class ApplicationService : IApplicationService
             .Include(a => a.Attempts.OrderBy(t => t.AttemptNumber)).ThenInclude(t => t.Contact)
             .FirstAsync(a => a.Id == id);
 
-    private async Task RecordHistoryAsync(Guid applicationId, ApplicationStatus? oldStatus, ApplicationStatus newStatus, string changedBy, string? comment)
+    private async Task RecordHistoryAsync(Guid applicationId, ApplicationStatus? oldStatus, ApplicationStatus newStatus, string changedBy, string? comment, DateTime? changedAt = null)
     {
         _db.ApplicationStatusHistories.Add(new ApplicationStatusHistory
         {
             ApplicationId = applicationId,
             OldStatus = oldStatus,
             NewStatus = newStatus,
-            ChangedAt = DateTime.UtcNow,
+            ChangedAt = changedAt ?? DateTime.UtcNow,
             ChangedBy = changedBy,
             Comment = comment
         });
@@ -1190,7 +1202,8 @@ public class ApplicationService : IApplicationService
             a.InternshipType, a.WorkType, a.Domain, a.Priority.ToString(),
             Attachments: DeserializeAttachments(a),
             FollowUpDate: a.FollowUpDate,
-            FollowUpStatus: a.FollowUpStatus.ToString()
+            FollowUpStatus: a.FollowUpStatus.ToString(),
+            InterviewCount: a.InterviewCount
         );
     }
 
@@ -1209,7 +1222,8 @@ public class ApplicationService : IApplicationService
             a.Attempts?.Select(MapAttemptToDto).ToList(),
             DeserializeAttachments(a),
             a.FollowUpDate,
-            a.FollowUpStatus.ToString()
+            a.FollowUpStatus.ToString(),
+            a.InterviewCount
         );
     }
 

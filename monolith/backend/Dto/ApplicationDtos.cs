@@ -23,7 +23,8 @@ public record ApplicationResponseDto(
     List<AttemptResponseDto>? Attempts = null,
     List<ScheduleAttachmentRef>? Attachments = null,
     DateTime? FollowUpDate = null,
-    string FollowUpStatus = "NONE"
+    string FollowUpStatus = "NONE",
+    int InterviewCount = 0
 );
 
 public record StatusHistoryDto(
@@ -56,7 +57,9 @@ public record CreateApplicationDto(
 
 public record UpdateStatusDto(
     string Status,
-    string? Comment
+    string? Comment,
+    DateTime? ChangedAt = null,
+    int? InterviewCount = null
 );
 
 public record UpdateApplicationDto(

@@ -84,6 +84,9 @@ public class Application
     [Required]
     public FollowUpStatus FollowUpStatus { get; set; } = FollowUpStatus.NONE;
 
+    /// <summary>Number of interview rounds logged/passed for this application.</summary>
+    public int InterviewCount { get; set; } = 0;
+
     // Navigation
     public ICollection<ApplicationStatusHistory> StatusHistory { get; set; } = new List<ApplicationStatusHistory>();
 

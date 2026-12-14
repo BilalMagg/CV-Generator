@@ -169,6 +169,7 @@ export interface ApplicationResponseDto {
   attachments?: ScheduleAttachmentRef[];
   followUpDate?: string;
   followUpStatus?: FollowUpStatus;
+  interviewCount?: number;
 }
 
 export interface CreateApplicationDto {
@@ -192,6 +193,8 @@ export interface CreateApplicationDto {
 export interface UpdateStatusDto {
   status: ApplicationStatus;
   comment?: string;
+  changedAt?: string;
+  interviewCount?: number;
 }
 
 export interface UpdateApplicationDto {
@@ -295,6 +298,7 @@ export interface AnalyticsSummaryDto {
   careerInventory: CareerInventoryDto;
   toolingUsage: ToolingUsageDto;
   responseTimeHistogram: ResponseTimeBucketDto[];
+  totalInterviews?: number;
 }
 
 export interface FunnelStageDto {
@@ -451,7 +455,7 @@ export const NEXT_STATUSES: Record<ApplicationStatus, ApplicationStatus[]> = {
   SAVED: ['APPLIED', 'WITHDRAWN'],
   APPLIED: ['SCREENING', 'INTERVIEW', 'REJECTED', 'SAVED', 'WITHDRAWN'],
   SCREENING: ['INTERVIEW', 'REJECTED', 'WITHDRAWN'],
-  INTERVIEW: ['OFFER', 'REJECTED', 'WITHDRAWN'],
+  INTERVIEW: ['INTERVIEW', 'OFFER', 'REJECTED', 'WITHDRAWN'],
   OFFER: ['ACCEPTED', 'REJECTED', 'WITHDRAWN'],
   ACCEPTED: [],
   REJECTED: ['APPLIED'],
