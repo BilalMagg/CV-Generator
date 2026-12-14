@@ -228,3 +228,9 @@ jobs:
           docker tag propel:latest "$HUB_IMAGE:$SHORT_SHA"
           docker push "$HUB_IMAGE:$SHORT_SHA"
           echo "published: $HUB_IMAGE ($GITHUB_REF_NAME)"
+
+      - name: Trigger Render Deploy
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && env.RENDER_DEPLOY_HOOK_URL != '' }}
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: curl -fsSL "$RENDER_DEPLOY_HOOK_URL"
