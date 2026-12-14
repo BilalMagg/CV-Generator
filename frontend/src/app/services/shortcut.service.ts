@@ -167,12 +167,19 @@ export class ShortcutService {
 
     // 7. Multi-key sequence: 'G' then navigation key
     if (this.pendingSequence === 'g') {
+      if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') {
+        return;
+      }
       this.clearSequence();
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
       const target = e.key.toLowerCase();
       const navMap: Record<string, string> = {
         'a': '/applications/dashboard',
         'k': '/applications/kanban',
         'l': '/applications/list',
+        'q': '/applications/queue',
         'c': '/companies',
         'd': '/documents/cvs',
         'm': '/mailbox',
@@ -183,6 +190,7 @@ export class ShortcutService {
 
       if (navMap[target]) {
         e.preventDefault();
+        this.closeHelp();
         void this.router.navigateByUrl(navMap[target]);
         return;
       }

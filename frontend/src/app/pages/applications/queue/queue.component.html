@@ -24,6 +24,15 @@
     </div>
   }
 
+  @if (activeRunId(); as runId) {
+    <app-bulk-apply-run-progress
+      [runId]="runId"
+      closeLabel="Dismiss"
+      (finished)="onRunFinished()"
+      (closed)="onRunClosed()"
+    />
+  }
+
   <div class="filter-chips">
     <button type="button" class="chip" [class.active]="filter() === 'pending'" (click)="setFilter('pending')">
       Pending <span>{{ counts().pending }}</span>

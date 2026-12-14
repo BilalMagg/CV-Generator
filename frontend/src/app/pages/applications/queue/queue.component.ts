@@ -9,6 +9,7 @@ import { ToastService } from '@app/services/toast.service';
 import { ApplyQueueItemDto, SaveApplyQueueItemDto } from '@app/models/apply-queue.model';
 import { ScheduleTemplateDto } from '@app/models/apply.model';
 import { CV_PICKER_FALLBACK_HINT, buildCvOptions } from '@app/shared/cv-options';
+import { BulkApplyRunProgressComponent } from '@app/shared/components/bulk-apply-run-progress/bulk-apply-run-progress.component';
 import {
   extractTemplateVars,
   recipientGreeting,
@@ -22,7 +23,7 @@ const AUTO_TOKENS = new Set(['recipient_name', 'recipient_greeting', 'company_na
 
 @Component({
   selector: 'app-apply-queue',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, BulkApplyRunProgressComponent],
   templateUrl: './queue.component.html',
   styleUrl: './queue.component.scss',
 })
@@ -40,6 +41,7 @@ export class ApplyQueueComponent {
   readonly error = signal<string | null>(null);
   readonly selected = signal<Set<string>>(new Set());
   readonly executing = signal(false);
+  readonly activeRunId = signal<string | null>(null);
   /** True when the last execute failed because of Gmail auth — the error banner then shows a Connect button. */
   readonly reauth = signal(false);
   /** Back on this page after the Google OAuth round-trip. */
@@ -241,7 +243,8 @@ export class ApplyQueueComponent {
         this.toast.success(
           `Run started — ${res.data?.totalRows ?? ids.length} appl${(res.data?.totalRows ?? ids.length) === 1 ? 'y' : 'ies'} being sent`,
         );
-        this.router.navigate(['/applications/bulk-apply'], { queryParams: { run: runId } });
+        this.activeRunId.set(runId);
+        this.executing.set(false);
       } else {
         this.toast.error(res.message || 'Could not start the run');
         this.executing.set(false);
@@ -255,6 +258,15 @@ export class ApplyQueueComponent {
       this.toast.error(msg);
       this.executing.set(false);
     }
+  }
+
+  onRunFinished(): void {
+    void this.load();
+  }
+
+  onRunClosed(): void {
+    this.activeRunId.set(null);
+    void this.load();
   }
 
   cvLabel(item: ApplyQueueItemDto): string {

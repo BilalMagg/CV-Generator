@@ -25,6 +25,7 @@ export class ShortcutsDialogComponent {
     { seq: ['G', 'A'], description: 'Go to Applications' },
     { seq: ['G', 'K'], description: 'Go to Kanban view' },
     { seq: ['G', 'L'], description: 'Go to Applications List' },
+    { seq: ['G', 'Q'], description: 'Go to Queue' },
     { seq: ['G', 'C'], description: 'Go to Companies' },
     { seq: ['G', 'D'], description: 'Go to Documents' },
     { seq: ['G', 'M'], description: 'Go to Mailbox' },
